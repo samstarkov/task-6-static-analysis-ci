@@ -1,0 +1,1 @@
+https://github.com/samstarkov/task-6-static-analysis-ci

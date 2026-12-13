@@ -1,0 +1,40 @@
+name: Static analysis and tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ci.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install project and analysis tools
+        run: python -m pip install -r requirements-ci.txt
+      - name: Run six checks and pytest in order
+        run: python scripts/run_checks.py
+      - name: Publish Markdown report to the job summary
+        if: success()
+        run: cat static-analysis-report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Markdown report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-report
+          path: static-analysis-report.md
+          if-no-files-found: error
