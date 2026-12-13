@@ -10,17 +10,21 @@ import pytest
 from ru.hse.client.Client import Client
 
 
-def _wait_port(process, host: str, port: int, timeout_s: float = 12.0) -> None:
+def _wait_ready(process, log_path: Path, port: int, timeout_s: float = 20) -> None:
+    ready_message = f"Server is running on http://localhost:{port}"
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
+        output = log_path.read_text(encoding="utf-8", errors="replace")
         if process.poll() is not None:
-            raise RuntimeError(f"Java server exited with code {process.returncode}")
-        try:
-            with socket.create_connection((host, port), timeout=0.3):
-                return
-        except OSError:
-            time.sleep(0.1)
-    raise RuntimeError(f"Server did not start on {host}:{port} within {timeout_s}s")
+            raise RuntimeError(
+                f"Java server exited with code {process.returncode}\n{output}"
+            )
+        if ready_message in output:
+            return
+        time.sleep(0.1)
+    raise RuntimeError(
+        f"Java server did not finish startup within {timeout_s}s\n{output}"
+    )
 
 
 def _stop_server(process) -> None:
@@ -62,7 +66,7 @@ class TestServerClientSystem:
                 text=True,
             ) as process:
                 try:
-                    _wait_port(process, "127.0.0.1", 7000)
+                    _wait_ready(process, log_path, 7000)
                     yield
                 finally:
                     _stop_server(process)
